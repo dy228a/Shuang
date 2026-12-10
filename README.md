@@ -13,6 +13,22 @@ v6.0 2025.01.09 更新
 
 文章练习：[https://api.ihint.me/zi](https://api.ihint.me/zi)
 
+### 终端 CLI
+
+项目也可以直接在终端中练习。安装 Node.js 后运行：
+
+```bash
+npm run cli
+```
+
+方案、模式和题数通过参数传入：
+
+```bash
+npm run cli -- --scheme ziranma --mode hard-random --count 20
+```
+
+可用参数包括 `--scheme`（方案 ID 或中文名称）、`--mode`（`all-random`、`all-order`、`hard-random`、`hard-random-without-pinyin`）、`--count`（题数）和 `--no-pinyin`。练习时输入双拼编码并回车，输入 `?` 查看答案，输入 `q` 退出。
+
 ### 功能介绍
 
 1. 支持的双拼方案：

@@ -2,7 +2,11 @@
   "name": "Shuang",
   "version": "6.0.0",
   "description": "帮助你快速上手双拼输入法",
+  "bin": {
+    "shuang": "bin/shuang.js"
+  },
   "scripts": {
+    "cli": "node bin/shuang.js",
     "clear": "node scripts/clear.js",
     "bundle": "node scripts/bundle.js",
     "rename": "node scripts/rename.js",
