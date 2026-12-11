@@ -118,12 +118,16 @@ async function main() {
     ? '输入两个字母自动判题，? 查看答案，按 Esc 跳过当前题，Ctrl-C 退出。\n'
     : '输入双拼编码并回车，? 查看答案，按 Esc 跳过当前题，q 退出。\n')
   let startedAt = 0
+  let penaltySeconds = 0
   const ask = (resetTimer = true) => {
     const current = S.core.current
     const prompt = options.mode === 'hard-random-without-pinyin' ? `${current.dict} › ` : `${current.view.sheng}${current.view.yun} ${current.dict} › `
     rl.setPrompt(prompt)
     rl.prompt()
-    if (resetTimer) startedAt = Date.now()
+    if (resetTimer) {
+      startedAt = Date.now()
+      penaltySeconds = 0
+    }
   }
   const handleAnswer = answer => {
       const current = S.core.current
@@ -137,13 +141,16 @@ async function main() {
       const ok = input.length === 2 && current.judge(input[0], input[1])
       let resetTimer = false
       if (ok) {
-        if (adaptive) adaptive.update(current, (Date.now() - startedAt) / 1000)
+        if (adaptive) adaptive.update(current, (Date.now() - startedAt) / 1000 + penaltySeconds)
         completed++
         console.log('✓ 正确\n')
         if (completed >= options.count) { console.log(`完成 ${completed} 题。`); return rl.close() }
         S.core.current = chooseQuestion(options.mode, adaptive)
         resetTimer = true
-      } else console.log(`✗ 错误，输入 ? 查看答案\n`)
+      } else {
+        penaltySeconds += 5
+        console.log(`✗ 错误，输入 ? 查看答案（额外计时 ${penaltySeconds} 秒）\n`)
+      }
       ask(resetTimer)
   }
   rl.on('line', handleAnswer)

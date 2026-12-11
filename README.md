@@ -27,7 +27,7 @@ npm run cli
 npm run cli -- --scheme ziranma --mode hard-random --count 20
 ```
 
-可用参数包括 `--scheme`（方案 ID 或中文名称）、`--mode`（`all-random`、`all-order`、`hard-random`、`hard-random-without-pinyin`、`smart`）、`--count`（题数）、`--input-mode`（`enter` 或 `auto`）和 `--no-pinyin`。`smart` 模式会根据声母、韵母和完整编码的答题耗时提高不熟悉题目的出现频率，单题耗时超过 60 秒时不更新记录。练习时输入双拼编码并回车，`auto` 模式输入两个字母后自动判题，输入 `?` 查看答案，按 Esc 跳过当前题，输入 `q` 退出。
+可用参数包括 `--scheme`（方案 ID 或中文名称）、`--mode`（`all-random`、`all-order`、`hard-random`、`hard-random-without-pinyin`、`smart`）、`--count`（题数）、`--input-mode`（`enter` 或 `auto`）和 `--no-pinyin`。`smart` 模式会根据声母、韵母和完整编码的答题耗时提高不熟悉题目的出现频率，每次输入错误会额外增加 5 秒耗时，单题耗时超过 60 秒时不更新记录。练习时输入双拼编码并回车，`auto` 模式输入两个字母后自动判题，输入 `?` 查看答案，按 Esc 跳过当前题，输入 `q` 退出。
 
 ### 功能介绍
 
