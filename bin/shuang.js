@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const readline = require('readline')
 const vm = require('vm')
@@ -24,17 +25,19 @@ const S = context.Shuang
 
 const aliases = Object.fromEntries(Object.entries(S.resource.schemeList).map(([id, name]) => [name.replace(/[*]/g, ''), id]))
 const modeNames = Object.fromEntries(Object.entries(S.app.modeList).map(([id, mode]) => [mode.name, id]))
+const statsFile = path.join(os.homedir(), '.shuang-stats.json')
 
 function help() {
-  console.log(`双拼练习 CLI\n\n用法：shuang [选项]\n\n选项：\n  -s, --scheme <方案>       双拼方案，默认自然码\n  -m, --mode <模式>         all-random、all-order、hard-random、hard-random-without-pinyin、smart\n  -n, --count <数量>        练习题数，默认不限\n      --input-mode <模式>   enter 或 auto，默认 enter\n      --no-pinyin           使用无拼音模式的简写\n  -h, --help                显示帮助\n\n练习中输入双拼编码并回车，auto 模式输入两个字母后自动判题，输入 ? 查看答案，按 Esc 跳过当前题，enter 模式输入 q 退出，auto 模式按 Ctrl-C 退出。`)
+  console.log(`双拼练习 CLI\n\n用法：shuang [选项]\n\n选项：\n  -s, --scheme <方案>       双拼方案，默认自然码\n  -m, --mode <模式>         all-random、all-order、hard-random、hard-random-without-pinyin、smart\n  -n, --count <数量>        练习题数，默认不限\n      --input-mode <模式>   enter 或 auto，默认 enter\n      --stats               查看当前方案的耗时统计\n      --no-pinyin           使用无拼音模式的简写\n  -h, --help                显示帮助\n\n练习中输入双拼编码并回车，auto 模式输入两个字母后自动判题，输入 ? 查看答案，按 Esc 跳过当前题，enter 模式输入 q 退出，auto 模式按 Ctrl-C 退出。`)
 }
 
 function parseArgs(args) {
-  const options = { scheme: 'ziranma', mode: 'all-random', count: Infinity, inputMode: 'enter' }
+  const options = { scheme: 'ziranma', mode: 'all-random', count: Infinity, inputMode: 'enter', stats: false }
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === '-h' || arg === '--help') return { help: true }
     if (arg === '--no-pinyin') { options.mode = 'hard-random-without-pinyin'; continue }
+    if (arg === '--stats' || arg === '--show-stats') { options.stats = true; continue }
     const [key, inline] = arg.split('=', 2)
     const value = inline || args[++i]
     if (key === '-s' || key === '--scheme') options.scheme = value
@@ -52,6 +55,59 @@ function parseArgs(args) {
   return options
 }
 
+function readStats(scheme) {
+  try {
+    const allStats = JSON.parse(fs.readFileSync(statsFile, 'utf8'))
+    const stats = allStats[scheme]
+    if (stats && stats.first && stats.second && stats.pair) return stats
+  } catch (error) {
+    if (error.code !== 'ENOENT' && error.name !== 'SyntaxError') throw error
+  }
+  return { first: Object.create(null), second: Object.create(null), pair: Object.create(null) }
+}
+
+function writeStats(scheme, stats) {
+  let allStats = {}
+  try { allStats = JSON.parse(fs.readFileSync(statsFile, 'utf8')) } catch (error) {
+    if (error.code !== 'ENOENT' && error.name !== 'SyntaxError') throw error
+  }
+  allStats[scheme] = stats
+  fs.writeFileSync(statsFile, JSON.stringify(allStats, null, 2) + '\n')
+}
+
+function formatEntry(entry) {
+  return entry ? `${entry.key} (${entry.value.toFixed(2)} 秒)` : '暂无记录'
+}
+
+function showStats(scheme) {
+  const stats = readStats(scheme)
+  const best = table => Object.entries(table).map(([key, value]) => ({ key, value })).sort((a, b) => b.value - a.value)
+  const first = best(stats.first)
+  const second = best(stats.second)
+  const pair = best(stats.pair)
+  const candidates = []
+  for (const sheng of S.resource.dict.list) {
+    for (const yun of S.resource.dict[sheng].list) {
+      const question = new S.core.model(sheng, yun)
+      question.beforeJudge()
+      for (const code of question.scheme) {
+        const value = (stats.first[code[0]] || 0) + (stats.second[code[1]] || 0) + (stats.pair[code] || 0)
+        if (value > 0) candidates.push({ key: code, value })
+      }
+    }
+  }
+  candidates.sort((a, b) => b.value - a.value)
+  console.log(`耗时统计 · ${S.resource.schemeList[scheme]}\n`)
+  console.log(`第一个字母最长：${formatEntry(first[0])}`)
+  console.log(`第一个字母最短：${formatEntry(first[first.length - 1])}`)
+  console.log(`第二个字母最长：${formatEntry(second[0])}`)
+  console.log(`第二个字母最短：${formatEntry(second[second.length - 1])}`)
+  console.log(`组合耗时最长：${formatEntry(pair[0])}`)
+  console.log(`组合耗时最短：${formatEntry(pair[pair.length - 1])}`)
+  console.log(`综合组合最长：${formatEntry(candidates[0])}`)
+  console.log(`综合组合最短：${formatEntry(candidates[candidates.length - 1])}`)
+}
+
 function chooseQuestion(mode, adaptive) {
   if (adaptive) return adaptive.pick()
   if (mode === 'all-order') return S.core.model.getByOrder()
@@ -59,10 +115,9 @@ function chooseQuestion(mode, adaptive) {
   return S.core.model.getRandom()
 }
 
-function createAdaptivePicker() {
-  const first = Object.create(null)
-  const second = Object.create(null)
-  const pair = Object.create(null)
+function createAdaptivePicker(scheme) {
+  const stats = readStats(scheme)
+  const { first, second, pair } = stats
   const candidates = []
   for (const sheng of S.resource.dict.list) {
     for (const yun of S.resource.dict[sheng].list) candidates.push(new S.core.model(sheng, yun))
@@ -94,6 +149,7 @@ function createAdaptivePicker() {
       average(first, code[0], seconds)
       average(second, code[1], seconds)
       average(pair, code, seconds)
+      writeStats(scheme, stats)
       return true
     }
   }
@@ -108,7 +164,8 @@ async function main() {
   if (options.help) return help()
   load(`src/scheme/${options.scheme}.js`)
   S.app.setting.config = { scheme: options.scheme, mode: options.mode, bopomofo: 'false' }
-  const adaptive = options.mode === 'smart' ? createAdaptivePicker() : null
+  if (options.stats) return showStats(options.scheme)
+  const adaptive = options.mode === 'smart' ? createAdaptivePicker(options.scheme) : null
   S.core.current = chooseQuestion(options.mode, adaptive)
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
   let completed = 0
