@@ -99,6 +99,10 @@ function createAdaptivePicker() {
   }
 }
 
+function clearInputLine(rl) {
+  rl.write(null, { ctrl: true, name: 'u' })
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2))
   if (options.help) return help()
@@ -152,7 +156,7 @@ async function main() {
         if (info.name === 'escape') {
           inputBuffer = ''
           S.core.current = chooseQuestion(options.mode, adaptive)
-          rl.write(null, { ctrl: true, name: 'u' })
+          clearInputLine(rl)
           console.log('\n已跳过，重新出题。')
           return ask()
         }
@@ -173,7 +177,7 @@ async function main() {
           if (inputBuffer.length === 2) {
             const answer = inputBuffer
             inputBuffer = ''
-            rl.write(null, { ctrl: true, name: 'u' })
+            clearInputLine(rl)
             process.stdout.write('\n')
             handleAnswer(answer)
           }
@@ -182,7 +186,7 @@ async function main() {
       }
       if (info && info.name === 'escape') {
         S.core.current = chooseQuestion(options.mode, adaptive)
-        rl.write(null, { ctrl: true, name: 'u' })
+        clearInputLine(rl)
         console.log('\n已跳过，重新出题。')
         ask()
       }
